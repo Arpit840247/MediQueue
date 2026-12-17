@@ -1,4 +1,5 @@
-// js/config.js // MediQueue Configuration, Firebase Setup, Constants & State Transitions
+// js/config.js
+// MediQueue Configuration, Firebase Setup, Constants & State Transitions
 export const APP_CONFIG = Object.freeze({
   appName: "MediQueue",
   projectId: "mediqueue-4a2b6",
@@ -23,9 +24,9 @@ export const APP_CONFIG = Object.freeze({
 // "google" = free. "phone" = SMS OTP (Blaze plan, paid)
 export const AUTH_MODE = "google";
 
-// Firebase Console > Project settings > Your apps se copy karein
+// Firebase Console > Project settings > General > Your apps
 export const FIREBASE_CONFIG = Object.freeze({
-  apiKey: "AIzaSyAfQafarOSUvFUUUC1wXnPNRmzheZyYUzM",
+  apiKey: "PASTE_NEW_API_KEY_HERE",
   authDomain: "mediqueue-4a2b6.firebaseapp.com",
   projectId: "mediqueue-4a2b6",
   storageBucket: "mediqueue-4a2b6.firebasestorage.app",
