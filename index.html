@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MediQueue — Smart Pharmacy Queue, Prescription &amp; Home Delivery Management System</title>
+  <link rel="icon" type="image/svg+xml" href="assets/icons/logo.svg" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <link rel="stylesheet" href="assets/css/styles.css" />
+</head>
+<body class="min-h-screen flex flex-col">
+  <header class="bg-white/95 backdrop-blur border-b-2 border-teal-500/30 sticky top-0 z-40 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <img
+          src="assets/icons/logo.svg"
+          alt="MediQueue Logo"
+          class="w-11 h-11 rounded-2xl shadow-md ring-2 ring-teal-500/30"
+        />
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-lg sm:text-xl font-extrabold tracking-tight bg-gradient-to-r from-[#0f4c81] via-teal-600 to-indigo-600 bg-clip-text text-transparent">
+              MediQueue
+            </h1>
+            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-gradient-to-r from-teal-500 to-emerald-500 text-white shadow-sm">
+              Smart Pharmacy
+            </span>
+          </div>
+          <p class="text-xs text-slate-600 hidden sm:block">Live Queue, Prescription Upload &amp; Home Delivery</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <span id="connectionStatusBadge" class="mq-badge-pulse inline-flex items-center px-3 py-1 rounded-full text-xs font-bold border bg-sky-100 text-sky-800 border-sky-300">
+          Synchronizing...
+        </span>
+        <span id="liveHeaderClock" class="hidden md:inline-block text-xs font-bold text-indigo-900 bg-indigo-100 border border-indigo-200 px-3 py-1 rounded-lg"></span>
+        <span id="authStatusHeader" class="text-xs font-bold text-teal-900 bg-teal-100 border border-teal-300 px-3 py-1 rounded-lg">
+          Guest (Unverified)
+        </span>
+        <a href="panel.html" class="px-3 py-1.5 text-xs font-bold text-teal-800 underline">Mere token / Admin</a>
+        <button id="googleLoginBtn" type="button" class="mq-touch-btn mq-btn-primary px-3.5 py-1.5 rounded-xl text-xs font-bold">Google se login karein</button>
+        <button id="logoutBtn" type="button" class="hidden mq-touch-btn mq-btn-primary px-3.5 py-1.5 rounded-xl text-xs font-bold">Logout</button>
+      </div>
+    </div>
+  </header>
+
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm"></div>
+
+  <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6 flex-1">
+    <section class="mq-banner-gradient rounded-2xl text-white p-4 sm:px-6 shadow-lg flex flex-wrap items-center justify-between gap-4 border border-white/20">
+      <div class="flex items-center gap-3">
+        <span class="px-3 py-1 rounded-full bg-amber-400 text-slate-950 text-[11px] font-extrabold uppercase tracking-wider shadow-sm">
+          Live Counter Pulse
+        </span>
+        <div>
+          <div class="text-xs text-sky-100 font-medium">Real-Time Pharmacy Queue &amp; Prescription Desk</div>
+          <div id="nowServingSummary" class="text-sm sm:text-base font-extrabold">
+            Google Sign-In active • Ready to generate pharmacy queue tokens
+          </div>
+        </div>
+      </div>
+      <div class="flex items-center gap-2 text-xs font-bold bg-white/20 backdrop-blur px-3.5 py-2 rounded-xl border border-white/25">
+        <span>Avg. Service:</span>
+        <span class="font-extrabold text-amber-300">~4 min / patient</span>
+      </div>
+    </section>
+
+    <section aria-label="Live Queue Analytics" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
+      <div class="mq-card p-3.5 border-t-4 border-t-[#0284c7] bg-gradient-to-b from-sky-50/90 to-white">
+        <div class="text-xs font-bold text-sky-900">Total Tokens</div>
+        <div id="statTotalTokens" class="text-2xl font-extrabold text-[#0f4c81] mt-1">0</div>
+      </div>
+      <div class="mq-card p-3.5 border-t-4 border-t-amber-500 bg-gradient-to-b from-amber-50/90 to-white">
+        <div class="text-xs font-bold text-amber-900">Waiting</div>
+        <div id="statWaiting" class="text-2xl font-extrabold text-amber-600 mt-1">0</div>
+      </div>
+      <div class="mq-card p-3.5 border-t-4 border-t-cyan-500 bg-gradient-to-b from-cyan-50/90 to-white">
+        <div class="text-xs font-bold text-cyan-900">Preparing</div>
+        <div id="statPreparing" class="text-2xl font-extrabold text-cyan-600 mt-1">0</div>
+      </div>
+      <div class="mq-card p-3.5 border-t-4 border-t-teal-500 bg-gradient-to-b from-teal-50/90 to-white">
+        <div class="text-xs font-bold text-teal-900">Ready Pickup</div>
+        <div id="statReady" class="text-2xl font-extrabold text-teal-600 mt-1">0</div>
+      </div>
+      <div class="mq-card p-3.5 border-t-4 border-t-emerald-500 bg-gradient-to-b from-emerald-50/90 to-white">
+        <div class="text-xs font-bold text-emerald-900">Completed</div>
+        <div id="statCompleted" class="text-2xl font-extrabold text-emerald-600 mt-1">0</div>
+      </div>
+      <div class="mq-card p-3.5 border-t-4 border-t-rose-500 bg-gradient-to-b from-rose-50/90 to-white">
+        <div class="text-xs font-bold text-rose-900">Emergency</div>
+        <div id="statEmergency" class="text-2xl font-extrabold text-rose-600 mt-1">0</div>
+      </div>
+      <div class="mq-card p-3.5 border-t-4 border-t-indigo-500 bg-gradient-to-b from-indigo-50/90 to-white col-span-2 sm:col-span-1">
+        <div class="text-xs font-bold text-indigo-900">Home Delivery</div>
+        <div id="statHomeDeliveries" class="text-2xl font-extrabold text-indigo-600 mt-1">0</div>
+      </div>
+    </section>
+
+    <div class="grid lg:grid-cols-12 gap-6 items-start">
+      <div class="lg:col-span-7 space-y-6">
+        <section class="mq-card p-5 space-y-4 border-l-4 border-l-[#0284c7]">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-sky-100 pb-3">
+            <div>
+              <span class="inline-block px-2.5 py-0.5 rounded-md text-[10px] font-extrabold uppercase bg-sky-100 text-sky-800 mb-1">Step 1</span>
+              <h2 class="text-base font-extrabold text-slate-900">Patient Registration &amp; Google Sign-In</h2>
+              <p class="text-xs text-slate-500">Sign in with Google to generate your pharmacy queue token</p>
+            </div>
+            <span id="phoneVerifiedBadge" class="hidden px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">
+              ✓ Verified
+            </span>
+          </div>
+
+          <div class="grid sm:grid-cols-2 gap-4">
+            <div>
+              <label for="patientNameInput" class="block text-xs font-bold text-slate-700 mb-1">Patient Full Name *</label>
+              <input id="patientNameInput" type="text" maxlength="80" placeholder="Enter patient name" class="w-full rounded-xl border-2 border-sky-200/80 bg-sky-50/30 px-3.5 py-2.5 text-sm focus:outline-none focus:border-teal-600 focus:bg-white transition" />
+            </div>
+            <div>
+              <label for="patientPhoneInput" class="block text-xs font-bold text-slate-700 mb-1">Mobile / Contact Number (+91)</label>
+              <div class="flex gap-2">
+                <input id="patientPhoneInput" type="tel" inputmode="numeric" placeholder="9876543210" class="flex-1 rounded-xl border-2 border-sky-200/80 bg-sky-50/30 px-3.5 py-2.5 text-sm focus:outline-none focus:border-teal-600 focus:bg-white transition" />
+                <button id="sendOtpBtn" type="button" class="mq-touch-btn px-3.5 py-2.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 text-xs font-bold whitespace-nowrap transition">
+                  SMS OTP
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <label for="rxTextInput" class="block text-xs font-bold text-slate-700">Parchi ki dawaiyan (check karke sudhaarein)</label>
+          <textarea id="rxTextInput" rows="4" maxlength="1500" placeholder="Photo upload karein ya dawaiyon ke naam likhein" class="w-full rounded-xl border-2 border-teal-600 bg-white px-3 py-2 text-sm"></textarea>
+          <div id="recaptcha-container" class="pt-0.5"></div>
+
+          <div id="otpVerificationWrapper" class="hidden p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+            <div class="flex flex-wrap items-center gap-3">
+              <div class="flex-1 min-w-[180px]">
+                <label for="otpCodeInput" class="block text-[11px] font-semibold text-slate-600 mb-1">Enter 6-Digit SMS OTP</label>
+                <input id="otpCodeInput" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="" class="w-full rounded-lg border-2 border-teal-600 bg-white px-3 py-2 text-base font-bold tracking-[0.35em] focus:outline-none" />
+              </div>
+              <button id="verifyOtpBtn" type="button" class="mq-touch-btn mq-btn-teal px-4 py-2.5 rounded-xl text-xs font-bold self-end">
+                Verify OTP
+              </button>
+            </div>
+            <p id="otpDemoHint" class="text-xs font-semibold text-teal-700"></p>
+          </div>
+
+          <div class="grid sm:grid-cols-2 gap-4 pt-1">
+            <div>
+              <label for="collectionModeSelect" class="block text-xs font-bold text-slate-700 mb-1">Collection Mode *</label>
+              <select id="collectionModeSelect" class="w-full rounded-xl border-2 border-indigo-200 bg-indigo-50/40 px-3.5 py-2.5 text-sm font-semibold text-indigo-950 focus:outline-none focus:border-indigo-600">
+                <option value="pickup">🏪 Counter Pickup</option>
+                <option value="delivery">🚚 Home Delivery</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="deliveryAddressFields" class="hidden grid sm:grid-cols-3 gap-3 p-3.5 rounded-2xl bg-gradient-to-r from-indigo-50 to-purple-50 border-2 border-indigo-200">
+            <div class="sm:col-span-2">
+              <label for="deliveryStreetInput" class="block text-xs font-bold text-indigo-950 mb-1">Delivery Address *</label>
+              <input id="deliveryStreetInput" type="text" maxlength="180" placeholder="House/Flat No., Street, Area" class="w-full rounded-xl border border-indigo-300 bg-white px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label for="deliveryLandmarkInput" class="block text-xs font-bold text-indigo-950 mb-1">Landmark</label>
+              <input id="deliveryLandmarkInput" type="text" maxlength="100" placeholder="Near temple / school" class="w-full rounded-xl border border-indigo-300 bg-white px-3 py-2 text-sm" />
+            </div>
+            <div class="sm:col-span-3">
+              <label for="deliveryNotesInput" class="block text-xs font-bold text-indigo-950 mb-1">Delivery Instructions</label>
+              <input id="deliveryNotesInput" type="text" maxlength="160" placeholder="Call on arrival, gate instructions, etc." class="w-full rounded-xl border border-indigo-300 bg-white px-3 py-2 text-sm" />
+            </div>
+          </div>
+        </section>
+
+        <section class="mq-card p-5 space-y-4 border-l-4 border-l-teal-500">
+          <div class="border-b border-teal-100 pb-3">
+            <span class="inline-block px-2.5 py-0.5 rounded-md text-[10px] font-extrabold uppercase bg-teal-100 text-teal-800 mb-1">Step 2</span>
+            <h2 class="text-base font-extrabold text-slate-900">Prescription Camera &amp; Secure Upload</h2>
+            <p class="text-xs text-slate-500">Upload JPG, PNG, WEBP, or PDF (max 10 MB)</p>
+          </div>
+
+          <div class="flex flex-wrap gap-2.5">
+            <button id="openCameraBtn" type="button" class="mq-touch-btn px-4 py-2.5 rounded-xl bg-gradient-to-r from-slate-800 to-indigo-900 hover:from-slate-900 hover:to-indigo-950 text-white text-xs font-bold shadow-sm transition">
+              📷 Open Camera
+            </button>
+            <button id="uploadPrescriptionBtn" type="button" class="mq-touch-btn px-4 py-2.5 rounded-xl border-2 border-teal-500 bg-teal-50 hover:bg-teal-100 text-teal-900 text-xs font-extrabold transition">
+              📄 Upload Prescription
+            </button>
+            <input id="prescriptionFileInput" type="file" accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf" class="hidden" />
+          </div>
+
+          <div id="cameraPreviewPanel" class="hidden space-y-2.5 p-3 rounded-2xl bg-slate-900 text-white border-2 border-teal-500/40">
+            <video id="cameraStreamVideo" autoplay playsinline class="w-full max-h-72 rounded-xl object-cover bg-black"></video>
+            <canvas id="cameraCaptureCanvas" class="hidden"></canvas>
+            <div class="flex gap-2">
+              <button id="capturePhotoBtn" type="button" class="mq-btn-teal px-4 py-2 rounded-xl text-xs font-bold">
+                Capture Photo
+              </button>
+              <button id="stopCameraBtn" type="button" class="mq-btn-emergency px-4 py-2 rounded-xl text-xs font-bold">
+                Stop Camera
+              </button>
+            </div>
+          </div>
+
+          <div id="prescriptionPreviewCard" class="hidden p-3.5 rounded-2xl bg-gradient-to-r from-teal-50/80 to-sky-50/80 border border-teal-200 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+              <img id="prescriptionThumbImg" src="assets/images/rx-placeholder.svg" alt="Prescription Preview" class="w-16 h-16 rounded-xl object-cover border-2 border-teal-300 bg-white" />
+              <div>
+                <div id="prescriptionFileName" class="text-xs font-bold text-slate-900"></div>
+                <div id="prescriptionFileMeta" class="text-[11px] text-slate-600 mt-0.5"></div>
+                <div class="text-[11px] font-bold text-teal-700 mt-0.5">✓ Ready for prescription review</div>
+              </div>
+            </div>
+            <button id="removeAttachmentBtn" type="button" class="px-3 py-1.5 rounded-xl bg-rose-100 text-rose-800 border border-rose-300 text-xs font-bold hover:bg-rose-200 transition">
+              Remove
+            </button>
+          </div>
+
+          <div id="extractedMedicinesBox" class="hidden p-3.5 rounded-2xl bg-emerald-50/70 border border-emerald-200 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-extrabold text-emerald-950">Extracted Medicines &amp; Price</span>
+              <span id="extractedMedicinesTotal" class="text-xs font-extrabold text-emerald-800">₹0</span>
+            </div>
+            <div id="extractedMedicinesList" class="space-y-1 text-xs text-slate-800"></div>
+            <textarea id="ownerFormattedMedicinesText" rows="3" readonly placeholder="Formatted medicine text for pharmacy owner..." class="w-full rounded-xl border border-emerald-300 bg-white p-2 text-xs font-mono text-slate-700"></textarea>
+          </div>
+        </section>
+
+        <section class="mq-card p-5 space-y-4 border-l-4 border-l-emerald-500">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-emerald-100 pb-3">
+            <div>
+              <span class="inline-block px-2.5 py-0.5 rounded-md text-[10px] font-extrabold uppercase bg-emerald-100 text-emerald-800 mb-1">Step 3</span>
+              <h2 class="text-base font-extrabold text-slate-900">Medicine Selection &amp; Indicative Bill Estimator</h2>
+              <p id="selectedMedicineCount" class="text-xs font-medium text-slate-600">0 medicine(s) selected</p>
+            </div>
+            <div class="text-right bg-gradient-to-br from-emerald-100 to-teal-100 border-2 border-emerald-300 px-4 py-2 rounded-2xl shadow-sm">
+              <div class="text-[10px] font-extrabold text-emerald-900 uppercase tracking-wide">Indicative Estimate</div>
+              <div id="estimatedBillRange" class="text-lg font-extrabold text-emerald-800">₹0 – ₹0</div>
+            </div>
+          </div>
+
+          <div class="flex flex-col sm:flex-row gap-2.5">
+            <input id="medicineSearchInput" type="text" placeholder="🔍 Quick search medicines..." class="sm:w-60 rounded-xl border-2 border-emerald-200 bg-emerald-50/30 px-3 py-1.5 text-xs font-medium focus:outline-none focus:border-emerald-600 focus:bg-white transition" />
+            <div id="medicineCategoryTabs" class="flex flex-wrap gap-1.5 flex-1"></div>
+          </div>
+
+          <div id="medicineCatalogGrid" class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3 max-h-80 overflow-y-auto mq-scrollbar pr-1"></div>
+
+          <div class="p-3.5 rounded-2xl bg-gradient-to-r from-amber-50 to-orange-50 border-2 border-amber-200 text-xs text-amber-950">
+            <strong>⚠️ Medical &amp; Pricing Disclaimer:</strong> Prices shown are indicative estimates only and not confirmed quotations. Medicine availability, prescription approval, and medical suitability must be verified by the dispensing pharmacist.
+          </div>
+
+          <div class="flex flex-wrap gap-3 pt-1">
+            <button id="generateNormalTokenBtn" type="button" class="mq-touch-btn mq-btn-primary flex-1 min-w-[180px] px-5 py-3 rounded-xl text-sm font-extrabold shadow-md transition">
+              🎫 Generate Normal Token
+            </button>
+            <button id="generateEmergencyTokenBtn" type="button" class="mq-touch-btn mq-btn-emergency px-5 py-3 rounded-xl text-sm font-extrabold shadow-md transition">
+              🚨 Emergency Token
+            </button>
+            <button id="resetFormBtn" type="button" class="mq-touch-btn px-4 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 text-xs font-extrabold transition">
+              Clear
+            </button>
+          </div>
+        </section>
+      </div>
+
+      <div class="lg:col-span-5 space-y-6">
+        <section class="mq-card p-5 space-y-4 border-l-4 border-l-indigo-600">
+          <div class="flex items-center justify-between gap-2 border-b border-indigo-100 pb-3">
+            <div>
+              <span class="inline-block px-2.5 py-0.5 rounded-md text-[10px] font-extrabold uppercase bg-indigo-100 text-indigo-800 mb-1">Pharmacist Desk</span>
+              <h2 class="text-base font-extrabold text-slate-900">Chemist Counter Console</h2>
+              <p class="text-xs text-slate-500">Protected pharmacist queue operations</p>
+            </div>
+            <span id="counterLockBadge" class="px-3 py-1 rounded-full text-xs font-bold bg-slate-200 text-slate-800">
+              Console Locked
+            </span>
+          </div>
+
+          <div class="space-y-3">
+            <div class="p-3.5 rounded-2xl bg-gradient-to-r from-slate-50 to-indigo-50/70 border border-indigo-200/80 space-y-2">
+              <p id="staffInfo" class="text-xs text-slate-700 break-all"></p>
+              <button id="lockCounterBtn" type="button" class="px-3 py-2 rounded-xl border border-slate-300 bg-white text-slate-700 text-xs font-bold">Console lock / unlock</button>
+          </div>
+
+          <div id="counterUnlockedControls" class="hidden pt-2 border-t border-indigo-100 space-y-3">
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label for="activeCounterSelect" class="block text-[11px] font-bold text-slate-700 mb-1">Active Counter</label>
+                <select id="activeCounterSelect" class="w-full rounded-xl border border-indigo-300 bg-white px-2.5 py-2 text-xs font-bold">
+                  <option value="Counter-1">Counter-1 (Main)</option>
+                  <option value="Counter-2">Counter-2 (Fast-Track)</option>
+                  <option value="Counter-3">Counter-3 (Delivery)</option>
+                </select>
+              </div>
+              <div class="flex items-end">
+                <button id="callNextWaitingBtn" type="button" class="mq-btn-teal w-full py-2 px-3 rounded-xl text-xs font-extrabold shadow-sm">
+                  Call Next Waiting
+                </button>
+              </div>
+            </div>
+            <div>
+              <label for="pharmacistNoteInput" class="block text-[11px] font-bold text-slate-700 mb-1">Pharmacist Note (applied on status change)</label>
+              <input id="pharmacistNoteInput" type="text" maxlength="250" placeholder="Optional dispensing note or dosage reminder" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs" />
+            </div>
+          </div>
+        </section>
+
+        <section class="mq-card p-5 space-y-3 border-l-4 border-l-purple-600">
+          <div class="border-b border-purple-100 pb-2.5">
+            <span class="inline-block px-2.5 py-0.5 rounded-md text-[10px] font-extrabold uppercase bg-purple-100 text-purple-800 mb-1">Logistics</span>
+            <h2 class="text-base font-extrabold text-slate-900">Home Delivery Dispatch</h2>
+            <p class="text-xs text-slate-500">Real-time home delivery status tracking</p>
+          </div>
+          <div id="homeDeliveryList" class="space-y-2.5 max-h-72 overflow-y-auto mq-scrollbar"></div>
+        </section>
+      </div>
+    </div>
+
+    <section class="mq-card p-5 space-y-4 border-t-4 border-t-teal-600">
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+        <div>
+          <h2 class="text-base font-extrabold text-slate-900">📊 Live Pharmacy Queue &amp; Token History</h2>
+          <p class="text-xs text-slate-500">Wait times are approximate (~4 min per active patient ahead)</p>
+        </div>
+
+        <div id="queueFilterBar" class="flex flex-wrap gap-1.5">
+          <button type="button" data-qfilter="active" class="px-3 py-1.5 rounded-lg text-xs font-semibold border bg-[#0f4c81] text-white border-[#0f4c81]">Active Queue</button>
+          <button type="button" data-qfilter="emergency" class="px-3 py-1.5 rounded-lg text-xs font-semibold border bg-white text-slate-700 border-slate-200">Emergency Only</button>
+          <button type="button" data-qfilter="completed" class="px-3 py-1.5 rounded-lg text-xs font-semibold border bg-white text-slate-700 border-slate-200">Completed</button>
+          <button type="button" data-qfilter="cancelled" class="px-3 py-1.5 rounded-lg text-xs font-semibold border bg-white text-slate-700 border-slate-200">Cancelled</button>
+        </div>
+      </div>
+
+      <div>
+        <input id="queueSearchInput" type="text" placeholder="🔍 Search by Token Code (MQ-001), Patient Name, or Mobile Number..." class="w-full rounded-xl border-2 border-sky-200/90 bg-sky-50/30 px-3.5 py-2.5 text-sm focus:outline-none focus:border-teal-600 focus:bg-white transition" />
+      </div>
+
+      <div class="hidden md:block overflow-x-auto rounded-xl border border-slate-200/80">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="bg-gradient-to-r from-sky-50 via-teal-50/70 to-indigo-50/70 border-b border-slate-200 text-[11px] font-extrabold uppercase tracking-wider text-slate-700">
+              <th class="py-3 px-3">Token</th>
+              <th class="py-3 px-3">Queue Pos</th>
+              <th class="py-3 px-3">Patient</th>
+              <th class="py-3 px-3">Collection</th>
+              <th class="py-3 px-3">Medicines &amp; Est.</th>
+              <th class="py-3 px-3">Prescription</th>
+              <th class="py-3 px-3">Time</th>
+              <th class="py-3 px-3">Status</th>
+              <th class="py-3 px-3 text-right">Counter Actions</th>
+            </tr>
+          </thead>
+          <tbody id="liveQueueTableBody"></tbody>
+        </table>
+      </div>
+
+      <div id="liveQueueMobileCards" class="md:hidden space-y-3"></div>
+    </section>
+  </main>
+
+  <div id="tokenGeneratedModal" class="hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-md rounded-3xl overflow-hidden shadow-2xl border-2 border-white/40 bg-gradient-to-br from-[#0f4c81] via-teal-600 to-emerald-600 text-white p-6 space-y-5">
+      <div class="flex items-center justify-between border-b border-white/25 pb-3">
+        <span class="px-3 py-1 rounded-full bg-white/20 text-xs font-extrabold uppercase tracking-wider">
+          MediQueue • Official Token Slip
+        </span>
+        <button id="closeTokenModalBtn" type="button" class="px-2.5 py-1 rounded-lg bg-white/20 hover:bg-white/30 text-xs font-bold">
+          ✕ Close
+        </button>
+      </div>
+
+      <div class="text-center space-y-2 py-2 bg-white/10 rounded-2xl border border-white/20">
+        <div id="modalTokenHeading" class="text-sm font-extrabold uppercase tracking-widest text-amber-200">
+          TOKEN GENERATED
+        </div>
+        <div id="modalTokenSubLabel" class="text-xs font-semibold text-sky-100">
+          YOUR TOKEN NUMBER IS
+        </div>
+        <div id="modalTokenNumber" class="text-4xl sm:text-5xl font-black tracking-wider text-white drop-shadow">
+          MQ-001
+        </div>
+        <div id="modalTokenPriorityBadge" class="inline-block px-3 py-0.5 rounded-full text-xs font-extrabold bg-amber-300 text-slate-950">
+          NORMAL TOKEN
+        </div>
+      </div>
+
+      <div class="space-y-2 text-xs sm:text-sm bg-slate-950/25 rounded-2xl p-4 border border-white/15">
+        <div class="flex justify-between gap-2">
+          <span class="text-sky-100">Patient &amp; Approx. Bill:</span>
+          <span id="modalPatientName" class="font-bold text-right">—</span>
+        </div>
+        <div class="flex justify-between gap-2">
+          <span class="text-sky-100">Collection Mode:</span>
+          <span id="modalCollectionMode" class="font-bold text-right uppercase">—</span>
+        </div>
+        <div class="flex justify-between gap-2">
+          <span class="text-sky-100">Wait &amp; Store Desk:</span>
+          <span id="modalWaitTime" class="font-bold text-amber-200 text-right">—</span>
+        </div>
+        <div class="flex justify-between gap-2">
+          <span class="text-sky-100">Time &amp; Digital Proof:</span>
+          <span id="modalGeneratedTime" class="font-semibold text-right">—</span>
+        </div>
+        <div id="modalTokenMedicines" class="pt-2 border-t border-white/15 text-xs text-white whitespace-pre-line"></div>
+        <p class="pt-2 border-t border-white/15 text-[11px] text-sky-100">
+          * Indicative estimate only; final bill verified at pharmacy counter. Digitally stamped by MediQueue.
+        </p>
+      </div>
+
+      <p class="text-center text-xs font-semibold text-amber-100">
+        📸 Take a screenshot of this card and show it at the pharmacy counter.
+      </p>
+    </div>
+  </div>
+
+  <footer class="bg-white/95 border-t-2 border-indigo-200/70 mt-10">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-2 text-xs font-medium text-slate-600">
+      <span>MediQueue — Smart Pharmacy Queue &amp; Prescription Management System</span>
+      <span>Project ID: mediqueue-4a2b6</span>
+    </div>
+  </footer>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,130 @@
+/* MediQueue Custom Colorful Styles & Responsive Refinements */
+:root {
+  --mq-blue: #0f4c81;
+  --mq-sky: #0284c7;
+  --mq-teal: #0d9488;
+  --mq-emerald: #059669;
+  --mq-indigo: #4f46e5;
+  --mq-rose: #e11d48;
+  --mq-amber: #d97706;
+  --mq-bg-gradient: linear-gradient(135deg, #eff6ff 0%, #f0fdfa 52%, #eef2ff 100%);
+  --mq-card: rgba(255, 255, 255, 0.96);
+  --mq-border: rgba(148, 163, 184, 0.28);
+  --mq-text: #0f172a;
+  --mq-muted: #475569;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  background:
+    radial-gradient(circle at 10% 10%, rgba(20, 184, 166, 0.16), transparent 36%),
+    radial-gradient(circle at 90% 15%, rgba(79, 70, 229, 0.14), transparent 38%),
+    radial-gradient(circle at 50% 95%, rgba(14, 165, 233, 0.14), transparent 42%),
+    var(--mq-bg-gradient);
+  color: var(--mq-text);
+  font-family: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  margin: 0;
+  padding: 0;
+  min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+}
+
+.mq-card {
+  background: var(--mq-card);
+  border: 1px solid var(--mq-border);
+  border-radius: 1.125rem;
+  box-shadow:
+    0 10px 25px -5px rgba(15, 76, 129, 0.08),
+    0 4px 10px -2px rgba(13, 148, 136, 0.06);
+  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+
+.mq-card:hover {
+  box-shadow:
+    0 14px 30px -6px rgba(15, 76, 129, 0.12),
+    0 6px 14px -4px rgba(13, 148, 136, 0.09);
+}
+
+.mq-banner-gradient {
+  background: linear-gradient(115deg, #0f4c81 0%, #0284c7 48%, #0d9488 100%);
+}
+
+.mq-btn-primary {
+  background: linear-gradient(135deg, #0f4c81 0%, #0284c7 100%);
+  color: #ffffff;
+}
+
+.mq-btn-primary:hover {
+  background: linear-gradient(135deg, #0a355c 0%, #0369a1 100%);
+}
+
+.mq-btn-teal {
+  background: linear-gradient(135deg, #0d9488 0%, #059669 100%);
+  color: #ffffff;
+}
+
+.mq-btn-teal:hover {
+  background: linear-gradient(135deg, #0f766e 0%, #047857 100%);
+}
+
+.mq-btn-emergency {
+  background: linear-gradient(135deg, #e11d48 0%, #dc2626 100%);
+  color: #ffffff;
+}
+
+.mq-btn-emergency:hover {
+  background: linear-gradient(135deg, #be123c 0%, #b91c1c 100%);
+}
+
+.mq-badge-pulse {
+  position: relative;
+}
+
+.mq-badge-pulse::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background-color: currentColor;
+  margin-right: 6px;
+  animation: mqPulseDot 1.8s infinite ease-in-out;
+}
+
+@keyframes mqPulseDot {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.85);
+  }
+}
+
+.mq-scrollbar::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.mq-scrollbar::-webkit-scrollbar-track {
+  background: rgba(226, 232, 240, 0.5);
+  border-radius: 9999px;
+}
+
+.mq-scrollbar::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, #38bdf8, #14b8a6);
+  border-radius: 9999px;
+}
+
+@media (max-width: 640px) {
+  .mq-touch-btn {
+    min-height: 44px;
+  }
+}

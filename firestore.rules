@@ -1,0 +1,47 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function has(c) { return request.auth != null && exists(/databases/$(db)/documents/$(c)/$(request.auth.uid)); }
+    function admin() { return has('admins'); }
+    function staff() { return has('staff') || admin(); }
+    function changed(keys) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys); }
+    match /admins/{uid} { allow get: if request.auth.uid == uid; }
+    match /staff/{uid} { allow get: if request.auth.uid == uid || admin(); allow list, write: if admin(); }
+    match /delivery/{uid} { allow get: if request.auth.uid == uid || admin(); allow list, write: if admin(); }
+    match /settings/catalog { allow read: if request.auth != null; allow write: if admin(); }
+    match /audit/{id} {
+      allow read: if admin();
+      allow create: if (staff() || has('delivery')) && request.resource.data.by == request.auth.uid;
+    }
+    match /counters/tokens {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null && request.resource.data.keys().hasOnly(['n']) && request.resource.data.n == 1;
+      allow update: if request.auth != null && request.resource.data.keys().hasOnly(['n']) && request.resource.data.n == resource.data.n + 1;
+    }
+    match /prescriptions/{id} {
+      allow read: if staff() || (request.auth != null && resource.data.uid == request.auth.uid);
+      allow create: if request.auth != null && request.resource.data.uid == request.auth.uid
+        && request.resource.data.data.size() < 900000;
+    }
+    match /orders/{id} {
+      allow read: if staff() || (request.auth != null && (resource.data.uid == request.auth.uid || resource.data.get('deliveryUid', '') == request.auth.uid));
+      allow create: if request.auth != null
+        && request.resource.data.get('deliveryUid', '') == ''
+        && !('finalBill' in request.resource.data)
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.phoneNumber == request.auth.token.get('phone_number', request.resource.data.phoneNumber)
+        && request.resource.data.phoneNumber.matches('[+]91[6-9][0-9]{9}')
+        && request.resource.data.status == 'waiting';
+      allow update: if staff()
+        && changed(['status','assignedCounter','pharmacistNote','deliveryStatus','finalBill','updatedAtMs'])
+        && request.resource.data.status in ['waiting','preparing','ready','completed','cancelled'];
+      allow update: if admin() && changed(['deliveryUid','deliveryStatus','updatedAtMs']);
+      allow update: if request.auth != null && resource.data.uid == request.auth.uid
+        && resource.data.status == 'waiting' && request.resource.data.status == 'cancelled'
+        && changed(['status','updatedAtMs']);
+      allow update: if has('delivery') && resource.data.get('deliveryUid', '') == request.auth.uid
+        && changed(['deliveryStatus','failReason','updatedAtMs'])
+        && request.resource.data.deliveryStatus in ['accepted','rejected','picked_up','out_for_delivery','delivered','failed'];
+    }
+  }
+}
